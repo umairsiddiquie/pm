@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Post-Quantum Ethereum Engineering — Interactive Intelligence Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    /* ─────────── CSS RESET & VARIABLES ─────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0e1a;
+      --bg2:       #111827;
+      --bg3:       #1a2235;
+      --card:      #162032;
+      --border:    rgba(99,179,237,0.18);
+      --accent1:   #63b3ed;   /* sky blue  */
+      --accent2:   #f6ad55;   /* amber     */
+      --accent3:   #68d391;   /* green     */
+      --accent4:   #fc8181;   /* red       */
+      --accent5:   #b794f4;   /* violet    */
+      --accent6:   #4fd1c5;   /* teal      */
+      --text:      #e2e8f0;
+      --muted:     #718096;
+      --radius:    14px;
+      --shadow:    0 4px 32px rgba(0,0,0,0.5);
+      --glow1:     0 0 20px rgba(99,179,237,0.25);
+      --glow2:     0 0 20px rgba(246,173,85,0.25);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─────────── HEADER ─────────── */
+    header {
+      background: linear-gradient(135deg, #0d1b2e 0%, #0a1628 40%, #0e1e35 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 40px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .header-inner { max-width: 1600px; margin: 0 auto; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .eth-logo { width: 44px; height: 44px; }
+    .header-title { flex: 1; }
+    .header-title h1 { font-size: 1.55rem; font-weight: 700; background: linear-gradient(90deg, var(--accent1), var(--accent5)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .header-title p { font-size: 0.82rem; color: var(--muted); margin-top: 3px; letter-spacing: .4px; }
+    .badge { padding: 5px 13px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
+    .badge-red   { background: rgba(252,129,129,0.15); color: var(--accent4); border: 1px solid rgba(252,129,129,0.35); }
+    .badge-green { background: rgba(104,211,145,0.15); color: var(--accent3); border: 1px solid rgba(104,211,145,0.35); }
+    .badge-blue  { background: rgba(99,179,237,0.15);  color: var(--accent1); border: 1px solid rgba(99,179,237,0.35); }
+
+    /* ─────────── NAV TABS ─────────── */
+    .nav-tabs-wrap { background: var(--bg2); border-bottom: 1px solid var(--border); position: sticky; top: 97px; z-index: 90; }
+    .nav-tabs { max-width: 1600px; margin: 0 auto; display: flex; overflow-x: auto; gap: 0; scrollbar-width: none; }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex-shrink: 0; padding: 14px 24px; font-size: 0.84rem; font-weight: 600; color: var(--muted);
+      background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer;
+      transition: color .2s, border-color .2s, background .2s; white-space: nowrap; letter-spacing: .3px;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+    .tab-btn.active { color: var(--accent1); border-bottom-color: var(--accent1); background: rgba(99,179,237,0.07); }
+
+    /* ─────────── MAIN LAYOUT ─────────── */
+    main { max-width: 1600px; margin: 0 auto; padding: 36px 28px 60px; }
+    .tab-panel { display: none; animation: fadeIn .3s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+
+    /* ─────────── SECTION HEADERS ─────────── */
+    .section-header { margin-bottom: 28px; }
+    .section-header h2 { font-size: 1.35rem; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 10px; }
+    .section-header h2 .icon { font-size: 1.5rem; }
+    .section-header p { font-size: 0.86rem; color: var(--muted); margin-top: 6px; max-width: 900px; line-height: 1.6; }
+
+    /* ─────────── GRID HELPERS ─────────── */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 22px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+    .col-span-2 { grid-column: span 2; }
+
+    /* ─────────── CARDS ─────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent1), var(--accent5));
+    }
+    .card.amber::before { background: linear-gradient(90deg, var(--accent2), #f6ad55cc); }
+    .card.green::before  { background: linear-gradient(90deg, var(--accent3), #68d39199); }
+    .card.red::before    { background: linear-gradient(90deg, var(--accent4), #fc818199); }
+    .card.teal::before   { background: linear-gradient(90deg, var(--accent6), #4fd1c599); }
+    .card.violet::before { background: linear-gradient(90deg, var(--accent5), #b794f499); }
+    .card h3 { font-size: 0.95rem; font-weight: 700; color: var(--accent1); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .card.amber h3 { color: var(--accent2); }
+    .card.green  h3 { color: var(--accent3); }
+    .card.red    h3 { color: var(--accent4); }
+    .card.teal   h3 { color: var(--accent6); }
+    .card.violet h3 { color: var(--accent5); }
+
+    /* ─────────── KPI METRICS ─────────── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px 22px; text-align: center; position: relative; overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .kpi:hover { transform: translateY(-3px); box-shadow: var(--glow1); }
+    .kpi .val { font-size: 2rem; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }
+    .kpi .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+    .kpi .sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .kpi.blue  .val { color: var(--accent1); }
+    .kpi.amber .val { color: var(--accent2); }
+    .kpi.green .val { color: var(--accent3); }
+    .kpi.red   .val { color: var(--accent4); }
+    .kpi.violet .val { color: var(--accent5); }
+    .kpi.teal  .val { color: var(--accent6); }
+
+    /* ─────────── CHART CONTAINERS ─────────── */
+    .chart-wrap { position: relative; width: 100%; }
+    .chart-wrap canvas { max-width: 100%; }
+
+    /* ─────────── COMPARISON TABLE ─────────── */
+    .compare-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    .compare-table th { background: rgba(99,179,237,0.1); color: var(--accent1); padding: 11px 14px; text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .6px; border-bottom: 1px solid var(--border); }
+    .compare-table td { padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: top; line-height: 1.5; }
+    .compare-table tr:last-child td { border-bottom: none; }
+    .compare-table tr:hover td { background: rgba(255,255,255,0.03); }
+    .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; margin: 1px; }
+    .pill-blue   { background: rgba(99,179,237,0.18);  color: var(--accent1); }
+    .pill-amber  { background: rgba(246,173,85,0.18);  color: var(--accent2); }
+    .pill-green  { background: rgba(104,211,145,0.18); color: var(--accent3); }
+    .pill-red    { background: rgba(252,129,129,0.18); color: var(--accent4); }
+    .pill-violet { background: rgba(183,148,244,0.18); color: var(--accent5); }
+    .pill-teal   { background: rgba(79,209,197,0.18);  color: var(--accent6); }
+
+    /* ─────────── PROGRESS BARS ─────────── */
+    .prog-row { margin-bottom: 13px; }
+    .prog-label { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 5px; }
+    .prog-label .name { color: var(--text); font-weight: 600; }
+    .prog-label .val  { color: var(--muted); }
+    .prog-bar { height: 10px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 999px; transition: width 1.2s cubic-bezier(.16,1,.3,1); }
+
+    /* ─────────── TIMELINE ─────────── */
+    .timeline { position: relative; padding-left: 28px; }
+    .timeline::before { content:''; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, var(--accent1), var(--accent5)); opacity: .4; border-radius: 2px; }
+    .tl-item { position: relative; margin-bottom: 22px; }
+    .tl-item::before { content:''; position: absolute; left: -22px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent1); border: 2px solid var(--bg); box-shadow: 0 0 8px var(--accent1); }
+    .tl-item.amber::before  { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+    .tl-item.green::before  { background: var(--accent3); box-shadow: 0 0 8px var(--accent3); }
+    .tl-item.violet::before { background: var(--accent5); box-shadow: 0 0 8px var(--accent5); }
+    .tl-item h4 { font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .tl-item p  { font-size: 0.8rem; color: var(--muted); line-height: 1.55; }
+
+    /* ─────────── RISK MATRIX ─────────── */
+    .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .risk-cell { padding: 16px; border-radius: 10px; border: 1px solid; }
+    .risk-cell h4 { font-size: 0.82rem; font-weight: 700; margin-bottom: 6px; }
+    .risk-cell p  { font-size: 0.77rem; line-height: 1.5; }
+    .risk-high    { background: rgba(252,129,129,0.08); border-color: rgba(252,129,129,0.3); }
+    .risk-high    h4 { color: var(--accent4); }
+    .risk-medium  { background: rgba(246,173,85,0.08);  border-color: rgba(246,173,85,0.3); }
+    .risk-medium  h4 { color: var(--accent2); }
+    .risk-low     { background: rgba(104,211,145,0.08); border-color: rgba(104,211,145,0.3); }
+    .risk-low     h4 { color: var(--accent3); }
+    .risk-info    { background: rgba(99,179,237,0.08);  border-color: rgba(99,179,237,0.3); }
+    .risk-info    h4 { color: var(--accent1); }
+
+    /* ─────────── INFO CALLOUT ─────────── */
+    .callout { border-radius: 10px; padding: 14px 18px; margin: 14px 0; font-size: 0.83rem; line-height: 1.6; border-left: 4px solid; }
+    .callout-blue   { background: rgba(99,179,237,0.08);  border-color: var(--accent1); color: var(--text); }
+    .callout-amber  { background: rgba(246,173,85,0.08);  border-color: var(--accent2); color: var(--text); }
+    .callout-red    { background: rgba(252,129,129,0.08); border-color: var(--accent4); color: var(--text); }
+    .callout-green  { background: rgba(104,211,145,0.08); border-color: var(--accent3); color: var(--text); }
+    .callout-violet { background: rgba(183,148,244,0.08); border-color: var(--accent5); color: var(--text); }
+    .callout strong { font-weight: 700; }
+
+    /* ─────────── DUAL-TIER VISUAL ─────────── */
+    .tier-diagram { display: flex; gap: 20px; }
+    .tier-box { flex: 1; border-radius: 12px; padding: 20px; border: 1px solid; }
+    .tier-box h4 { font-size: 1rem; font-weight: 800; margin-bottom: 8px; }
+    .tier-box ul { list-style: none; font-size: 0.8rem; line-height: 1.8; color: var(--muted); }
+    .tier-box ul li::before { content: '▸ '; color: inherit; font-size: 0.7rem; }
+    .tier1 { background: rgba(99,179,237,0.06); border-color: rgba(99,179,237,0.3); }
+    .tier1 h4 { color: var(--accent1); }
+    .tier1 ul li::before { color: var(--accent1); }
+    .tier2 { background: rgba(183,148,244,0.06); border-color: rgba(183,148,244,0.3); }
+    .tier2 h4 { color: var(--accent5); }
+    .tier2 ul li::before { color: var(--accent5); }
+
+    /* ─────────── HIGHLIGHT NUMBER ─────────── */
+    .hl { font-weight: 700; }
+    .hl-blue   { color: var(--accent1); }
+    .hl-amber  { color: var(--accent2); }
+    .hl-green  { color: var(--accent3); }
+    .hl-red    { color: var(--accent4); }
+    .hl-violet { color: var(--accent5); }
+    .hl-teal   { color: var(--accent6); }
+
+    /* ─────────── SCROLLBAR ─────────── */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--bg2); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ─────────── TOOLTIP (custom) ─────────── */
+    [data-tip] { position: relative; cursor: help; }
+    [data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%);
+      background: #1e2d45; color: var(--text); font-size: 0.75rem;
+      padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+      white-space: nowrap; pointer-events: none; z-index: 999;
+    }
+
+    /* ─────────── RESPONSIVE ─────────── */
+    @media (max-width: 900px) {
+      main { padding: 20px 14px 40px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .tier-diagram { flex-direction: column; }
+      .risk-grid { grid-template-columns: 1fr; }
+      header { padding: 18px 20px 16px; }
+      .header-title h1 { font-size: 1.15rem; }
+    }
+    @media (max-width: 600px) {
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .grid-3  { grid-template-columns: 1fr; }
+      .grid-4  { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header>
+  <div class="header-inner">
+    <svg class="eth-logo" viewBox="0 0 256 417" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="127.9,0 125.2,9.5 125.2,285.2 127.9,287.9 255.8,212.8" fill="#343434"/>
+      <polygon points="127.9,0 0,212.8 127.9,287.9 127.9,154.1" fill="#8C8C8C"/>
+      <polygon points="127.9,311.9 126.4,313.7 126.4,412.8 127.9,417 255.9,237" fill="#3C3C3B"/>
+      <polygon points="127.9,417 127.9,311.9 0,237" fill="#8C8C8C"/>
+      <polygon points="127.9,287.9 255.8,212.8 127.9,154.1" fill="#141414"/>
+      <polygon points="0,212.8 127.9,287.9 127.9,154.1" fill="#393939"/>
+    </svg>
+    <div class="header-title">
+      <h1>Post-Quantum Ethereum Engineering — Intelligence Dashboard</h1>
+      <p>Synthesized from 5 research documents · Daisugi Testnet · NIST PQC Standards · EVM Architecture Analysis</p>
+    </div>
+    <span class="badge badge-red">⚠ Quantum Threat: Active Research</span>
+    <span class="badge badge-blue">Daisugi Testnet</span>
+    <span class="badge badge-green">NIST 2024–2025</span>
+  </div>
+</header>
+
+<!-- ═══════════════════ NAV TABS ═══════════════════ -->
+<div class="nav-tabs-wrap">
+  <div class="nav-tabs" id="navTabs">
+    <button class="tab-btn active" data-tab="overview">🌐 Overview</button>
+    <button class="tab-btn" data-tab="algorithms">⚛️ Algorithm Comparison</button>
+    <button class="tab-btn" data-tab="gas">⛽ Gas Economics</button>
+    <button class="tab-btn" data-tab="hardware">🔧 Hardware & Latency</button>
+    <button class="tab-btn" data-tab="architecture">🏗️ Architecture</button>
+    <button class="tab-btn" data-tab="nist">📜 NIST Standards</button>
+    <button class="tab-btn" data-tab="risks">🛡️ Risks & Security</button>
+    <button class="tab-btn" data-tab="roadmap">🗺️ Roadmap</button>
+  </div>
+</div>
+
+<main>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 1: OVERVIEW
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel active" id="tab-overview">
+  <div class="section-header">
+    <h2><span class="icon">🌐</span> Executive Overview: The Quantum Threat to Ethereum</h2>
+    <p>A synthesis of five technical research documents examining the transition of EVM-compatible blockchains to post-quantum (PQ) cryptographic standards, based on Daisugi testnet data, NIST formal standards, and architectural engineering assessments.</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi blue">
+      <div class="val">100K</div>
+      <div class="label">Gas Savings</div>
+      <div class="sub">Direct Pre-compile vs Entity/Lego approach (Dilithium)</div>
+    </div>
+    <div class="kpi amber">
+      <div class="val">50–60s</div>
+      <div class="label">Hardware Latency</div>
+      <div class="sub">Key generation & signing on constrained devices (Ledger)</div>
+    </div>
+    <div class="kpi red">
+      <div class="val">1000×</div>
+      <div class="label">SLH-DSA Gap</div>
+      <div class="sub">Required vs available Keccak ops/sec on hardware wallets</div>
+    </div>
+    <div class="kpi green">
+      <div class="val">3–4 KB</div>
+      <div class="label">SLH-DSA (2²⁴)</div>
+      <div class="sub">Optimized NIST signature size (down from 7–8 KB for 2⁶⁴)</div>
+    </div>
+    <div class="kpi violet">
+      <div class="val">30 KB</div>
+      <div class="label">ML-DSA Memory</div>
+      <div class="sub">Dilithium verification memory overhead in EVM</div>
+    </div>
+    <div class="kpi teal">
+      <div class="val">666 B</div>
+      <div class="label">Falcon Sig Size</div>
+      <div class="sub">Smallest lattice-based PQ signature candidate</div>
+    </div>
+    <div class="kpi blue">
+      <div class="val">48K</div>
+      <div class="label">Calldata Gas</div>
+      <div class="sub">For 3,000-byte SLH-DSA sig @ 16 gas/non-zero byte</div>
+    </div>
+    <div class="kpi amber">
+      <div class="val">12s</div>
+      <div class="label">Ephemeral Window</div>
+      <div class="sub">ECDSA safety window per block for low-value transactions</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- The Quantum Threat -->
+    <div class="card red">
+      <h3>🚨 The Quantum Threat: Why ECDSA Must Change</h3>
+      <p style="font-size:0.83rem;color:var(--muted);line-height:1.65;margin-bottom:14px;">
+        Current Ethereum security relies exclusively on <strong style="color:var(--text)">ECDSA</strong>, whose security is predicated on the mathematical hardness of the <strong style="color:var(--text)">Elliptic Curve Discrete Logarithm Problem (ECDLP)</strong>. Shor's algorithm on a sufficiently powerful quantum computer can solve ECDLP in polynomial time, rendering all ECDSA signatures insecure.
+      </p>
+      <div class="callout callout-red">
+        <strong>Critical Finding:</strong> Research from Justin Drake / Google DeepMind demonstrates that quantum attacks on ECDLP are becoming increasingly tractable — transitioning from "theoretical" to achievable "in minutes" on near-future hardware.
+      </div>
+      <div class="callout callout-amber">
+        <strong>Harvest-Now, Decrypt-Later:</strong> Adversaries may already be archiving signed transactions today for decryption once quantum hardware matures — making transition urgency greater than commonly perceived.
+      </div>
+    </div>
+
+    <!-- Dual-Tier Overview -->
+    <div class="card violet">
+      <h3>🏛️ The Dual-Security Architecture Response</h3>
+      <p style="font-size:0.83rem;color:var(--muted);line-height:1.65;margin-bottom:16px;">
+        A "one-size-fits-all" PQ signature approach is computationally and economically non-viable. The recommended framework bifurcates security into two tiers, balancing gas efficiency against quantum hardness.
+      </p>
+      <div class="tier-diagram">
+        <div class="tier-box tier1">
+          <h4>Tier 1 — Ephemeral ECDSA</h4>
+          <ul>
+            <li>Low-value, high-frequency transactions</li>
+            <li>12-second block-window safety</li>
+            <li>Key rotated via BIP-44 derivation</li>
+            <li>Quantum-safe only if hardware is slow enough</li>
+            <li>Zero protocol-level changes needed</li>
+          </ul>
+        </div>
+        <div class="tier-box tier2">
+          <h4>Tier 2 — ML-DSA / Dilithium</h4>
+          <ul>
+            <li>High-value assets & institutional custody</li>
+            <li>Lattice-based mathematical hardness</li>
+            <li>Direct pre-compile EVM integration</li>
+            <li>~100k gas saved vs entity approach</li>
+            <li>Formally verified smart contracts required</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Key Schemes Summary Table -->
+    <div class="card col-span-2">
+      <h3>📊 Post-Quantum Signature Scheme Comparison Matrix</h3>
+      <table class="compare-table" style="margin-top:8px;">
+        <thead>
+          <tr>
+            <th>Scheme</th>
+            <th>Family</th>
+            <th>Sig Size</th>
+            <th>EVM Memory</th>
+            <th>Gas Impact</th>
+            <th>HW Latency</th>
+            <th>NIST Status</th>
+            <th>EVM Viability</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>ECDSA</strong></td>
+            <td><span class="pill pill-amber">Elliptic Curve</span></td>
+            <td>~65 bytes</td>
+            <td>~256 bytes</td>
+            <td><span class="pill pill-green">Baseline</span></td>
+            <td>&lt;1s</td>
+            <td><span class="pill pill-red">Quantum Vulnerable</span></td>
+            <td><span class="pill pill-green">Native</span></td>
+          </tr>
+          <tr>
+            <td><strong>Falcon (NTRU)</strong></td>
+            <td><span class="pill pill-blue">Lattice</span></td>
+            <td>~666 bytes</td>
+            <td>~1–2 KB</td>
+            <td><span class="pill pill-green">Low–Medium</span></td>
+            <td>~1–5s</td>
+            <td><span class="pill pill-green">NIST Standard</span></td>
+            <td><span class="pill pill-blue">Pre-compile needed</span></td>
+          </tr>
+          <tr>
+            <td><strong>ML-DSA (Dilithium)</strong></td>
+            <td><span class="pill pill-blue">Lattice (Module)</span></td>
+            <td>2,400–3,300 bytes</td>
+            <td><strong>~30 KB</strong></td>
+            <td><span class="pill pill-red">+100K gas (Entity)</span></td>
+            <td>~2–10s</td>
+            <td><span class="pill pill-green">NIST Standard</span></td>
+            <td><span class="pill pill-amber">Direct pre-compile only</span></td>
+          </tr>
+          <tr>
+            <td><strong>SLH-DSA 2⁶⁴</strong></td>
+            <td><span class="pill pill-violet">Hash-based</span></td>
+            <td>7,000–8,000 bytes</td>
+            <td>Low</td>
+            <td><span class="pill pill-red">Very High calldata</span></td>
+            <td>&gt;60s</td>
+            <td><span class="pill pill-amber">Standard (legacy)</span></td>
+            <td><span class="pill pill-red">Impractical</span></td>
+          </tr>
+          <tr>
+            <td><strong>SLH-DSA 2²⁴</strong></td>
+            <td><span class="pill pill-violet">Hash-based (NIST new)</span></td>
+            <td>3,000–4,000 bytes</td>
+            <td>Low</td>
+            <td><span class="pill pill-amber">~48K calldata gas</span></td>
+            <td><strong>50–60s+</strong></td>
+            <td><span class="pill pill-blue">Proposed 2024–25</span></td>
+            <td><span class="pill pill-amber">Pre-compile + Keccak</span></td>
+          </tr>
+          <tr>
+            <td><strong>Ephemeral ECDSA</strong></td>
+            <td><span class="pill pill-teal">Hybrid (bridge)</span></td>
+            <td>~65 bytes</td>
+            <td>Minimal</td>
+            <td><span class="pill pill-green">Baseline</span></td>
+            <td>&lt;1s</td>
+            <td><span class="pill pill-teal">Not formal PQ</span></td>
+            <td><span class="pill pill-green">Smart contract layer</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 2: ALGORITHM COMPARISON
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel" id="tab-algorithms">
+  <div class="section-header">
+    <h2><span class="icon">⚛️</span> Algorithm Deep-Dive: Lattice vs. Hash-Based</h2>
+    <p>Detailed breakdown of each PQ scheme's mathematical foundations, performance characteristics, and EVM integration constraints from the Daisugi testnet.</p>
+  </div>
+
+  <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+    <div class="kpi blue"><div class="val">666 B</div><div class="label">Falcon</div><div class="sub">Sig size</div></div>
+    <div class="kpi blue"><div class="val">2.4 KB</div><div class="label">Dilithium-2</div><div class="sub">Sig size</div></div>
+    <div class="kpi blue"><div class="val">3.3 KB</div><div class="label">Dilithium-3</div><div class="sub">Sig size</div></div>
+    <div class="kpi amber"><div class="val">3–4 KB</div><div class="label">SLH-DSA 2²⁴</div><div class="sub">Sig size</div></div>
+    <div class="kpi red"><div class="val">7–8 KB</div><div class="label">SLH-DSA 2⁶⁴</div><div class="sub">Sig size</div></div>
+    <div class="kpi green"><div class="val">65 B</div><div class="label">ECDSA (ref)</div><div class="sub">Sig size</div></div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <!-- Radar / Bar chart: Signature Sizes -->
+    <div class="card">
+      <h3>📏 Signature Size Comparison (bytes)</h3>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="chartSigSize"></canvas>
+      </div>
+    </div>
+
+    <!-- Memory overhead -->
+    <div class="card amber">
+      <h3>🧠 EVM Memory Overhead (bytes)</h3>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="chartMemory"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <!-- Falcon card -->
+    <div class="card">
+      <h3>🦅 Falcon (NTRU Lattice)</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;">
+        <p style="margin-bottom:8px;">Based on NTRU lattices; smallest PQ signature footprint currently available.</p>
+        <div class="prog-row"><div class="prog-label"><span class="name">Signature Size</span><span class="val">666 bytes</span></div><div class="prog-bar"><div class="prog-fill" style="width:8%;background:var(--accent3);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">EVM Memory</span><span class="val">~1-2 KB</span></div><div class="prog-bar"><div class="prog-fill" style="width:5%;background:var(--accent3);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Gas Cost</span><span class="val">Low-Med</span></div><div class="prog-bar"><div class="prog-fill" style="width:25%;background:var(--accent3);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">HW Signing Speed</span><span class="val">Fast (~1-5s)</span></div><div class="prog-bar"><div class="prog-fill" style="width:90%;background:var(--accent3);"></div></div></div>
+        <div class="callout callout-blue" style="margin-top:10px;">
+          <strong>Daisugi finding:</strong> Falcon and Dilithium operations do NOT overlap — a shared "LEGO" pre-compile approach was scrapped. Direct pre-compiles are required for each scheme separately.
+        </div>
+      </div>
+    </div>
+
+    <!-- ML-DSA Dilithium -->
+    <div class="card amber">
+      <h3>💎 ML-DSA / Dilithium</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;">
+        <p style="margin-bottom:8px;">Module lattice-based scheme. NIST-standardized. Demonstrated live on Ledger via "clear-signing" on Daisugi testnet.</p>
+        <div class="prog-row"><div class="prog-label"><span class="name">Signature Size</span><span class="val">2,400–3,300 B</span></div><div class="prog-bar"><div class="prog-fill" style="width:38%;background:var(--accent2);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">EVM Memory</span><span class="val">~30 KB</span></div><div class="prog-bar"><div class="prog-fill" style="width:75%;background:var(--accent4);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Gas Cost (entity)</span><span class="val">+100K gas</span></div><div class="prog-bar"><div class="prog-fill" style="width:70%;background:var(--accent4);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Gas Cost (pre-comp)</span><span class="val">~Reasonable</span></div><div class="prog-bar"><div class="prog-fill" style="width:30%;background:var(--accent3);"></div></div></div>
+        <div class="callout callout-amber" style="margin-top:10px;">
+          <strong>Key insight:</strong> The 30 KB memory requirement causes quadratic EVM memory expansion costs. Only a direct native pre-compile avoids this penalty.
+        </div>
+      </div>
+    </div>
+
+    <!-- SLH-DSA -->
+    <div class="card violet">
+      <h3>🌳 SLH-DSA (SPHINCS+)</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;">
+        <p style="margin-bottom:8px;">Stateless hash-based scheme. No lattice risk. NIST moving to 2²⁴ parameter set to reduce signature sizes.</p>
+        <div class="prog-row"><div class="prog-label"><span class="name">Sig Size (2⁶⁴)</span><span class="val">7,000-8,000 B</span></div><div class="prog-bar"><div class="prog-fill" style="width:100%;background:var(--accent4);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Sig Size (2²⁴)</span><span class="val">3,000-4,000 B</span></div><div class="prog-bar"><div class="prog-fill" style="width:48%;background:var(--accent5);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Hardware Latency</span><span class="val">&gt;60 seconds</span></div><div class="prog-bar"><div class="prog-fill" style="width:95%;background:var(--accent4);"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">HW ops requirement</span><span class="val">Millions/sign</span></div><div class="prog-bar"><div class="prog-fill" style="width:100%;background:var(--accent4);"></div></div></div>
+        <div class="callout callout-red" style="margin-top:10px;">
+          <strong>Critical barrier:</strong> Ledger wallets can process ~1,000–2,000 Keccak ops/sec. SLH-DSA requires <em>millions</em> per signature — a 1000× gap making on-device signing currently impractical.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top:22px;">
+    <div class="card teal">
+      <h3>🔑 The "Impossible Triangle" of PQ Signatures</h3>
+      <div class="chart-wrap" style="height:280px;">
+        <canvas id="chartRadar"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>🔬 Lattice vs. Hash-Based: Security Basis Comparison</h3>
+      <table class="compare-table" style="margin-top:6px;">
+        <thead>
+          <tr><th>Property</th><th>Lattice (ML-DSA / Falcon)</th><th>Hash-Based (SLH-DSA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Mathematical Basis</td><td>Module/NTRU lattice hardness</td><td>One-way hash function security</td></tr>
+          <tr><td>Quantum Resistance</td><td><span class="pill pill-green">Strong</span></td><td><span class="pill pill-green">Strong (conservative)</span></td></tr>
+          <tr><td>Signature Size</td><td><span class="pill pill-green">666B – 3.3KB</span></td><td><span class="pill pill-red">3KB – 8KB</span></td></tr>
+          <tr><td>Verification Memory</td><td><span class="pill pill-red">~30KB (ML-DSA)</span></td><td><span class="pill pill-green">Low</span></td></tr>
+          <tr><td>Hardware Signing</td><td><span class="pill pill-green">Feasible (2–10s)</span></td><td><span class="pill pill-red">Impractical (&gt;60s)</span></td></tr>
+          <tr><td>EVM Memory Cost</td><td><span class="pill pill-red">Quadratic expansion</span></td><td><span class="pill pill-green">Linear (low)</span></td></tr>
+          <tr><td>State Assumptions</td><td>Stateless</td><td>Stateless</td></tr>
+          <tr><td>Hash Conflict</td><td>N/A</td><td><span class="pill pill-amber">SHA2/SHAKE vs Keccak</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 3: GAS ECONOMICS
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel" id="tab-gas">
+  <div class="section-header">
+    <h2><span class="icon">⛽</span> EVM Gas Economics of Post-Quantum Signatures</h2>
+    <p>Detailed analysis of gas cost breakdown, memory expansion penalties, calldata costs, and the impact of pre-compile vs. entity approaches on transaction economics.</p>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi red"><div class="val">~48K</div><div class="label">Calldata Gas</div><div class="sub">3,000-byte sig @ 16 gas/byte</div></div>
+    <div class="kpi amber"><div class="val">~100K</div><div class="label">Memory Delta</div><div class="sub">Entity vs. Direct pre-compile (Dilithium)</div></div>
+    <div class="kpi blue"><div class="val">16 gas</div><div class="label">Per Non-Zero Byte</div><div class="sub">Current EVM calldata pricing</div></div>
+    <div class="kpi red"><div class="val">Quadratic</div><div class="label">Memory Expansion</div><div class="sub">Cost curve for 30KB Dilithium verification</div></div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card red">
+      <h3>💸 Gas Cost by Signature Scheme</h3>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="chartGasCost"></canvas>
+      </div>
+    </div>
+    <div class="card amber">
+      <h3>🔀 Entity Approach vs. Direct Pre-compile (Dilithium)</h3>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="chartPrecompile"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <h3>📐 Calldata Gas Breakdown (SLH-DSA 2²⁴)</h3>
+      <div style="font-size:0.83rem;color:var(--muted);line-height:1.8;margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>Signature bytes (3,000B)</span>
+          <span class="hl hl-red">48,000 gas</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>Memory copy overhead</span>
+          <span class="hl hl-amber">~25,000 gas</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>Memory expansion (quadratic)</span>
+          <span class="hl hl-red">~27,000 gas</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-weight:700;color:var(--text);">
+          <span>Total (Entity approach)</span>
+          <span class="hl hl-red">~100,000+ gas</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;font-weight:700;color:var(--text);">
+          <span>Total (Direct pre-compile)</span>
+          <span class="hl hl-green">~48,000 gas</span>
+        </div>
+      </div>
+      <div class="callout callout-green" style="margin-top:14px;">
+        <strong>Savings:</strong> Direct pre-compile eliminates memory copy & expansion costs, saving ~100,000 gas per Dilithium verification.
+      </div>
+    </div>
+
+    <div class="card amber">
+      <h3>🧱 Why EVM Memory is Expensive for PQC</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">The EVM uses a <strong style="color:var(--text)">quadratic memory expansion formula</strong>:</p>
+        <div style="background:rgba(246,173,85,0.1);border:1px solid rgba(246,173,85,0.3);border-radius:8px;padding:12px;font-family:monospace;font-size:0.8rem;color:var(--accent2);margin-bottom:12px;">
+          cost = words × 3 + words² / 512
+        </div>
+        <p style="margin-bottom:10px;">For Dilithium's ~30KB (≈960 words):</p>
+        <ul style="list-style:none;padding-left:0;">
+          <li style="padding:5px 0;border-bottom:1px solid var(--border);">Linear cost: 960 × 3 = <span class="hl hl-amber">2,880 gas</span></li>
+          <li style="padding:5px 0;border-bottom:1px solid var(--border);">Quadratic cost: 960² / 512 = <span class="hl hl-red">1,800 gas</span></li>
+          <li style="padding:5px 0;">Total expansion: <span class="hl hl-red">~4,680 gas</span> (per call)</li>
+        </ul>
+        <p style="margin-top:10px;">This compounds with each EVM entity call, creating the 100K+ gas delta vs. native pre-compiles.</p>
+      </div>
+    </div>
+
+    <div class="card violet">
+      <h3>💡 LEGO/Entity vs. Pre-compile: The Daisugi Verdict</h3>
+      <div class="timeline" style="margin-top:12px;">
+        <div class="tl-item">
+          <h4>Initial Approach: Entity "LEGO" Architecture</h4>
+          <p>Modular pre-compiles designed for code reuse across Falcon, Dilithium, and SLH-DSA schemes.</p>
+        </div>
+        <div class="tl-item amber">
+          <h4>Problem Discovered</h4>
+          <p>Falcon and Dilithium have non-intersecting operational sets. No meaningful code sharing is possible. Each copy/call through EVM adds memory overhead.</p>
+        </div>
+        <div class="tl-item">
+          <h4>Gas Measurement</h4>
+          <p>Dilithium via entity approach: <span class="hl hl-red">+100,000 gas</span> delta compared to direct implementation.</p>
+        </div>
+        <div class="tl-item green" style="--b:var(--accent3)">
+          <h4>Conclusion: Direct Pre-compile Only</h4>
+          <p>Single, monolithic, algorithm-specific pre-compiles are the only viable EVM integration path. Modularity must be sacrificed for efficiency.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top:22px;">
+    <div class="card teal">
+      <h3>🔑 EVM-Friendly Hash Functions: The "Kitak" Proposal</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:12px;">NIST standards mandate <strong style="color:var(--text)">SHA-2 or SHAKE</strong> hash functions for SLH-DSA. However, the EVM has a native <strong style="color:var(--text)">Keccak-256 pre-compile</strong>, making Keccak operations 10–100× cheaper on-chain.</p>
+        <table class="compare-table">
+          <thead><tr><th>Hash Function</th><th>EVM Cost</th><th>FIPS Compliant</th><th>HW Signing Speedup</th></tr></thead>
+          <tbody>
+            <tr><td>SHA-256 (NIST)</td><td><span class="pill pill-red">No native pre-compile</span></td><td><span class="pill pill-green">Yes</span></td><td>Baseline</td></tr>
+            <tr><td>SHAKE-256 (NIST)</td><td><span class="pill pill-red">No native pre-compile</span></td><td><span class="pill pill-green">Yes</span></td><td>Baseline</td></tr>
+            <tr><td>Keccak-256 (EVM)</td><td><span class="pill pill-green">Native pre-compile (0x20)</span></td><td><span class="pill pill-red">Non-FIPS</span></td><td><span class="pill pill-green">100×–1,000× faster</span></td></tr>
+          </tbody>
+        </table>
+        <div class="callout callout-violet" style="margin-top:12px;">
+          <strong>"Kitak" Proposal:</strong> Replace SHA/SHAKE in SLH-DSA instantiations with Keccak to reduce both EVM gas cost and hardware signing time by 100×–1,000×. Requires NIST "crypto-agile" approval.
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>📈 Gas Cost Scaling by Transaction Volume</h3>
+      <div class="chart-wrap" style="height:280px;">
+        <canvas id="chartGasScaling"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 4: HARDWARE & LATENCY
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel" id="tab-hardware">
+  <div class="section-header">
+    <h2><span class="icon">🔧</span> Hardware Constraints & Signing Latency</h2>
+    <p>Analysis of constrained hardware device limitations (hardware wallets like Ledger), signing latency benchmarks, and UX implications for post-quantum key management.</p>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi red"><div class="val">50s</div><div class="label">KeyGen Baseline</div><div class="sub">SLH-DSA 2⁶⁴ on hardware wallet</div></div>
+    <div class="kpi red"><div class="val">&gt;60s</div><div class="label">Signing Time</div><div class="sub">SLH-DSA 2²⁴ on Ledger-class device</div></div>
+    <div class="kpi amber"><div class="val">1K–2K</div><div class="label">Keccak ops/sec</div><div class="sub">Maximum throughput on constrained HW wallet</div></div>
+    <div class="kpi red"><div class="val">Millions</div><div class="label">Required ops</div><div class="sub">Keccak operations per SLH-DSA signing</div></div>
+    <div class="kpi green"><div class="val">1–5s</div><div class="label">Falcon Latency</div><div class="sub">Estimated signing on hardware device</div></div>
+    <div class="kpi blue"><div class="val">2–10s</div><div class="label">Dilithium Latency</div><div class="sub">Estimated signing + clear-sign verified</div></div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card red">
+      <h3>⏱️ Signing Latency by Algorithm</h3>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="chartLatency"></canvas>
+      </div>
+    </div>
+    <div class="card amber">
+      <h3>🔬 Hardware Operations Gap: SLH-DSA</h3>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="chartOpsGap"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card red">
+      <h3>⚠️ The 1000× Hardware Barrier</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:12px;">SLH-DSA signing requires computing millions of Keccak hash operations per signature. Hardware wallets (e.g., Ledger Nano) operate at:</p>
+        <div style="text-align:center;padding:16px;background:rgba(252,129,129,0.08);border-radius:10px;margin-bottom:12px;border:1px solid rgba(252,129,129,0.3);">
+          <div style="font-size:1.8rem;font-weight:800;color:var(--accent4);">1,000 – 2,000</div>
+          <div style="font-size:0.75rem;color:var(--muted);">Keccak ops/sec (hardware wallet capacity)</div>
+        </div>
+        <div style="text-align:center;padding:16px;background:rgba(183,148,244,0.08);border-radius:10px;margin-bottom:12px;border:1px solid rgba(183,148,244,0.3);">
+          <div style="font-size:1.8rem;font-weight:800;color:var(--accent5);">Millions</div>
+          <div style="font-size:0.75rem;color:var(--muted);">Keccak ops required per SLH-DSA signing</div>
+        </div>
+        <div class="callout callout-red">
+          <strong>Result:</strong> At 1,500 ops/sec and 2,000,000 required ops — signing takes <strong>~22 minutes</strong>. Even at optimistic estimates, the 50–60s KeyGen window is the best-case scenario.
+        </div>
+      </div>
+    </div>
+
+    <div class="card amber">
+      <h3>🏦 Mempool Security Risks from Latency</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">Transactions that take minutes to sign face a critical window of vulnerability in the public mempool:</p>
+        <div class="risk-grid">
+          <div class="risk-cell risk-high">
+            <h4>🔴 Gas Price Shifts</h4>
+            <p>Network gas prices change during signing. Transaction may fail or be repriced.</p>
+          </div>
+          <div class="risk-cell risk-high">
+            <h4>🔴 Front-running</h4>
+            <p>Long-hanging transactions expose keys and intent to MEV bots and searchers.</p>
+          </div>
+          <div class="risk-cell risk-medium">
+            <h4>🟡 Censorship</h4>
+            <p>Transactions can be suppressed for up to 3 days in congested mempools.</p>
+          </div>
+          <div class="risk-cell risk-medium">
+            <h4>🟡 Key Exposure</h4>
+            <p>Ephemeral key public exposure window exceeds the safety threshold during congestion.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card green">
+      <h3>✅ BIP-32 / HD Wallet Compatibility</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">Hash-based PQ schemes lack BIP-32's simple key derivation capabilities, creating wallet compatibility challenges:</p>
+        <div class="timeline" style="margin-top:10px;">
+          <div class="tl-item">
+            <h4>ECDSA / HD Wallets</h4>
+            <p>BIP-32 hierarchical derivation works natively. Child keys derived without private key exposure.</p>
+          </div>
+          <div class="tl-item amber">
+            <h4>ML-DSA (Dilithium)</h4>
+            <p>BIP-44 derivation possible with modifications. Used in Tier 1 ephemeral approach.</p>
+          </div>
+          <div class="tl-item" style="--color:var(--accent4)">
+            <h4 style="color:var(--accent4);">SLH-DSA / Hash-based</h4>
+            <p>No simple derivation. Requires new hardness assumptions or exposes private keys in active memory during derivation — a significant security concern.</p>
+          </div>
+          <div class="tl-item green">
+            <h4>Solution: QR Code Addresses</h4>
+            <p>PQC public keys (2–3 KB) cannot be typed manually. QR code-based sharing is the recommended UX pattern.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:22px;">
+    <h3>🔮 Dilithium on Ledger: The Clear-Sign Milestone</h3>
+    <div style="font-size:0.83rem;color:var(--muted);line-height:1.65;display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:12px;">
+      <div>
+        <p style="margin-bottom:10px;">The Daisugi testnet achieved a significant milestone: demonstrating <strong style="color:var(--text)">ML-DSA (Dilithium) signing on a Ledger device</strong> via "clear-signing" — meaning the user can read and verify the transaction content on the hardware wallet screen before signing.</p>
+        <div class="callout callout-green">
+          <strong>Achievement:</strong> Dilithium signatures are hardware-feasible within an acceptable UX window (2–10 seconds), unlike SLH-DSA which remains impractical.
+        </div>
+      </div>
+      <div>
+        <p style="margin-bottom:10px;">Key technical requirements for hardware signing of PQ schemes:</p>
+        <ul style="list-style:none;padding:0;">
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">✅ Sufficient ROM for large verification keys (~1–2KB Falcon, ~1.3KB Dilithium)</li>
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">✅ Sufficient RAM for in-progress signature computation (30KB+ for Dilithium)</li>
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">✅ Hardware hash acceleration (critical for SLH-DSA)</li>
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">✅ Clear-sign UI support for displaying transaction contents</li>
+          <li style="padding:6px 0;">❌ Current Ledger cannot support SLH-DSA (ops gap too large)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 5: ARCHITECTURE
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel" id="tab-architecture">
+  <div class="section-header">
+    <h2><span class="icon">🏗️</span> Tiered Architecture Design for EVM PQ Readiness</h2>
+    <p>Technical specification of the dual-tiered post-quantum signature architecture, EVM integration approaches, Account Abstraction strategy, and formal verification requirements.</p>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <!-- Architecture diagram -->
+    <div class="card">
+      <h3>🏛️ Dual-Tier Architecture Flow</h3>
+      <div style="margin-top:12px;font-size:0.83rem;">
+        <!-- Visual flow diagram using CSS -->
+        <div style="background:rgba(99,179,237,0.07);border:1px solid rgba(99,179,237,0.3);border-radius:10px;padding:14px;margin-bottom:12px;">
+          <div style="font-weight:700;color:var(--accent1);margin-bottom:8px;">📥 Transaction Received</div>
+          <div style="color:var(--muted);">User initiates a transaction through wallet or DApp</div>
+        </div>
+        <div style="text-align:center;color:var(--muted);margin:4px 0;">▼  Value Assessment  ▼</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0;">
+          <div style="background:rgba(99,179,237,0.07);border:1px solid rgba(99,179,237,0.3);border-radius:10px;padding:14px;">
+            <div style="font-weight:700;color:var(--accent1);margin-bottom:8px;">🔵 Low Value / High Freq</div>
+            <div style="color:var(--muted);font-size:0.78rem;line-height:1.6;">→ Ephemeral ECDSA<br>→ BIP-44 key rotation<br>→ 12-second safety window<br>→ Smart contract layer<br>→ No protocol change</div>
+          </div>
+          <div style="background:rgba(183,148,244,0.07);border:1px solid rgba(183,148,244,0.3);border-radius:10px;padding:14px;">
+            <div style="font-weight:700;color:var(--accent5);margin-bottom:8px;">🟣 High Value / Cold Storage</div>
+            <div style="color:var(--muted);font-size:0.78rem;line-height:1.6;">→ ML-DSA (Dilithium)<br>→ Direct EVM pre-compile<br>→ Formal verification required<br>→ Hardware wallet signing<br>→ ~100K gas per tx</div>
+          </div>
+        </div>
+        <div style="text-align:center;color:var(--muted);margin:4px 0;">▼  Verification  ▼</div>
+        <div style="background:rgba(104,211,145,0.07);border:1px solid rgba(104,211,145,0.3);border-radius:10px;padding:14px;">
+          <div style="font-weight:700;color:var(--accent3);margin-bottom:8px;">✅ On-Chain Settlement</div>
+          <div style="color:var(--muted);font-size:0.78rem;">EVM verifies via pre-compile (Tier 2) or existing ecrecover (Tier 1)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card amber">
+      <h3>⚙️ AOTA: Account Abstraction Over-the-Air Strategy</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:12px;">The architecture deliberately avoids waiting for <strong style="color:var(--text)">native protocol-level EIP-4337 Account Abstraction</strong>, instead using smart-contract-based safety for immediate PQ readiness:</p>
+        <div class="callout callout-amber">
+          <strong>AOTA Initiative:</strong> Deploy PQ-safe verification logic at the <em>smart contract layer</em> today, enabling quantum-resistant behavior without requiring an Ethereum hard fork or protocol upgrade.
+        </div>
+        <table class="compare-table" style="margin-top:12px;">
+          <thead><tr><th>Approach</th><th>Timeline</th><th>Risk</th><th>Quantum Ready</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Wait for EIP-4337 native AA</td>
+              <td><span class="pill pill-red">Years</span></td>
+              <td><span class="pill pill-red">Protocol delay</span></td>
+              <td><span class="pill pill-amber">Future</span></td>
+            </tr>
+            <tr>
+              <td>Smart Contract AA (AOTA)</td>
+              <td><span class="pill pill-green">Now</span></td>
+              <td><span class="pill pill-amber">Formal verification required</span></td>
+              <td><span class="pill pill-green">Immediate</span></td>
+            </tr>
+            <tr>
+              <td>Full Protocol PQ Migration</td>
+              <td><span class="pill pill-red">5+ years</span></td>
+              <td><span class="pill pill-green">Most secure</span></td>
+              <td><span class="pill pill-green">Ultimate goal</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card red">
+      <h3>🚫 Formal Verification: Non-Negotiable Requirement</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <div class="callout callout-red">
+          <strong>Strict Rule:</strong> Use of non-verified contracts for PQ signature verification is <em>strictly forbidden</em>. Without native pre-compiles, Solidity-based verification contracts must undergo rigorous formal audits.
+        </div>
+        <p style="margin-top:12px;margin-bottom:8px;">Required formal verification tools:</p>
+        <ul style="list-style:none;padding:0;">
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">🔵 <strong style="color:var(--text)">Lean 4</strong> — Mathematical logic proofs for signature correctness</li>
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">🟢 <strong style="color:var(--text)">VCV-io</strong> — EVM bytecode compilation verification</li>
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">🟣 <strong style="color:var(--text)">EasyCrypt</strong> — Cryptographic hardness proofs</li>
+          <li style="padding:6px 0;border-bottom:1px solid var(--border);">🟡 <strong style="color:var(--text)">LYNX</strong> — PQC-specific verification toolchain</li>
+          <li style="padding:6px 0;">🔷 <strong style="color:var(--text)">Certora / OpenZeppelin</strong> — Smart contract audit partners</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card teal">
+      <h3>🎛️ EVM Integration: Pre-compile Specifications</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">Post-quantum pre-compiles must be designed as single, direct EVM pre-compiles with no entity abstraction:</p>
+        <table class="compare-table">
+          <thead><tr><th>Algorithm</th><th>Type</th><th>Est. Gas Cost</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>ML-DSA Verify</td><td>Lattice</td><td>~50K–80K gas</td><td><span class="pill pill-blue">Testnet</span></td></tr>
+            <tr><td>Falcon Verify</td><td>NTRU</td><td>~20K–40K gas</td><td><span class="pill pill-amber">Research</span></td></tr>
+            <tr><td>SLH-DSA Verify</td><td>Hash</td><td>~48K calldata + verify</td><td><span class="pill pill-red">Blocked HW</span></td></tr>
+            <tr><td>ecrecover (ECDSA)</td><td>Elliptic</td><td>~3K gas</td><td><span class="pill pill-green">Native</span></td></tr>
+          </tbody>
+        </table>
+        <div class="callout callout-teal" style="margin-top:12px;">
+          <strong>Daisugi Result:</strong> ML-DSA direct pre-compile successfully demonstrated, ~100K gas cheaper than entity approach.
+        </div>
+      </div>
+    </div>
+
+    <div class="card violet">
+      <h3>🔗 Ephemeral ECDSA: Smart Contract Implementation</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">Ephemeral signatures are implemented entirely at the smart contract layer — <strong style="color:var(--text)">not a consensus change</strong>:</p>
+        <div class="timeline" style="margin-top:10px;">
+          <div class="tl-item">
+            <h4>Key Generation</h4>
+            <p>New ECDSA ephemeral key generated per transaction using BIP-44 derivation. Public key commitment stored on-chain.</p>
+          </div>
+          <div class="tl-item amber">
+            <h4>Transaction Submission</h4>
+            <p>Transaction signed with ephemeral key. Public key exposed in calldata for the first time.</p>
+          </div>
+          <div class="tl-item">
+            <h4>12-Second Safety Window</h4>
+            <p>Key is quantum-safe while hidden. Once exposed in mempool, the block must be mined before a quantum computer can extract the private key.</p>
+          </div>
+          <div class="tl-item green">
+            <h4>Post-Inclusion</h4>
+            <p>Key is rotated. Old ephemeral key is permanently retired after single use.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 6: NIST STANDARDS
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel" id="tab-nist">
+  <div class="section-header">
+    <h2><span class="icon">📜</span> NIST PQC Standards: SLH-DSA & ML-DSA Analysis</h2>
+    <p>Deep-dive into NIST's post-quantum cryptography standardization process, the 2²⁴ small-tree parameter proposal, crypto-agility requirements, and their impact on Ethereum architecture.</p>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card">
+      <h3>📊 SLH-DSA Parameter Set Evolution</h3>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="chartNISTParams"></canvas>
+      </div>
+    </div>
+    <div class="card violet">
+      <h3>🌳 The 2²⁴ Small-Tree Standard: What Changed</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <div class="callout callout-violet">
+          <strong>NIST Proposal (2024–2025):</strong> Reduce maximum signature count from 2⁶⁴ to 2²⁴, bringing SLH-DSA into direct competition with lattice-based schemes for signature size.
+        </div>
+        <table class="compare-table" style="margin-top:12px;">
+          <thead><tr><th>Property</th><th>SLH-DSA 2⁶⁴ (Old)</th><th>SLH-DSA 2²⁴ (New)</th></tr></thead>
+          <tbody>
+            <tr><td>Max Signatures</td><td>~1.8 × 10¹⁹</td><td>~16.7 million</td></tr>
+            <tr><td>Signature Size</td><td>7,000–8,000 bytes</td><td><span class="hl hl-green">3,000–4,000 bytes</span></td></tr>
+            <tr><td>Calldata Gas</td><td>~112K–128K gas</td><td><span class="hl hl-green">~48K–64K gas</span></td></tr>
+            <tr><td>Signing Latency (HW)</td><td>~50 seconds</td><td><span class="hl hl-red">&gt;60 seconds</span></td></tr>
+            <tr><td>Key Renewal</td><td>Less frequent</td><td><span class="hl hl-amber">More frequent</span></td></tr>
+            <tr><td>EVM Competitive</td><td>No</td><td><span class="hl hl-amber">Partially (with Keccak)</span></td></tr>
+          </tbody>
+        </table>
+        <div class="callout callout-amber" style="margin-top:12px;">
+          <strong>Trade-off:</strong> The 2²⁴ parameter reduces signature size but increases signing latency further (more hashes required per tree node). A hardware-latency-vs-size trade-off remains unresolved without Keccak.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card amber">
+      <h3>⚗️ NIST-Standardized PQ Algorithms Summary</h3>
+      <table class="compare-table" style="margin-top:8px;">
+        <thead><tr><th>Algorithm</th><th>Family</th><th>NIST Status</th><th>Primary Use</th></tr></thead>
+        <tbody>
+          <tr><td><strong>ML-KEM</strong> (Kyber)</td><td>Lattice</td><td><span class="pill pill-green">FIPS 203</span></td><td>Key Encapsulation</td></tr>
+          <tr><td><strong>ML-DSA</strong> (Dilithium)</td><td>Lattice</td><td><span class="pill pill-green">FIPS 204</span></td><td>Digital Signatures</td></tr>
+          <tr><td><strong>SLH-DSA</strong> (SPHINCS+)</td><td>Hash</td><td><span class="pill pill-green">FIPS 205</span></td><td>Digital Signatures</td></tr>
+          <tr><td><strong>FN-DSA</strong> (Falcon)</td><td>NTRU Lattice</td><td><span class="pill pill-green">FIPS 206</span></td><td>Digital Signatures</td></tr>
+          <tr><td><strong>ECDSA</strong></td><td>Elliptic Curve</td><td><span class="pill pill-red">FIPS 186 (legacy)</span></td><td>Current ETH sigs</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card teal">
+      <h3>🔄 Crypto-Agility: The NIST Workshop Priority</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">The blockchain community must actively engage NIST to advocate for <strong style="color:var(--text)">crypto-agile</strong> standards that allow algorithm substitution:</p>
+        <div class="callout callout-teal">
+          <strong>Goal:</strong> Allow substitution of SHA-2/SHAKE with Keccak-256 as the underlying hash function in SLH-DSA instantiations — enabling 100×–1,000× gas savings and hardware performance improvements.
+        </div>
+        <p style="margin-top:10px;margin-bottom:8px;">Key advocacy points:</p>
+        <ul style="list-style:none;padding:0;">
+          <li style="padding:5px 0;border-bottom:1px solid var(--border);">▸ EVM-native Keccak reduces per-hash gas by 10–100×</li>
+          <li style="padding:5px 0;border-bottom:1px solid var(--border);">▸ Hardware wallet throughput increases 100–1,000×</li>
+          <li style="padding:5px 0;border-bottom:1px solid var(--border);">▸ Keccak has equivalent security properties to SHAKE</li>
+          <li style="padding:5px 0;">▸ Precedent: NIST accepted domain-separated variants before</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📡 Critical Monitoring Signals</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">Key developments to track for Ethereum PQ transition planning:</p>
+        <div class="timeline" style="margin-top:10px;">
+          <div class="tl-item">
+            <h4>NIST 2²⁴ Parameter Feedback</h4>
+            <p>Final comment period outcomes on SLH-DSA signature count reduction. Expected: 2025.</p>
+          </div>
+          <div class="tl-item amber">
+            <h4>Ethereum Keccak PQ Adoption</h4>
+            <p>Will Ethereum adopt non-FIPS compliant "EVM-friendly" Keccak parameters for PQC? Critical for gas economics.</p>
+          </div>
+          <div class="tl-item violet">
+            <h4>Hardware Wallet Signing Times</h4>
+            <p>Monitor Ledger/Trezor signing benchmarks as firmware evolves and hardware accelerates.</p>
+          </div>
+          <div class="tl-item green">
+            <h4>Daisugi Testnet Results</h4>
+            <p>Ongoing testnet data from Ethereum's dedicated PQC testnet. Pre-compile performance benchmarks.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 7: RISKS & SECURITY
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel" id="tab-risks">
+  <div class="section-header">
+    <h2><span class="icon">🛡️</span> Risk Assessment & Security Analysis</h2>
+    <p>Comprehensive risk matrix covering quantum threat timeline, implementation risks, ephemeral key vulnerabilities, BIP-32 compatibility issues, and formal verification gaps.</p>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card red">
+      <h3>⚠️ Risk Heat Map by Category</h3>
+      <div class="chart-wrap" style="height:320px;">
+        <canvas id="chartRisk"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>🔍 Risk Register: Post-Quantum Transition</h3>
+      <table class="compare-table" style="margin-top:8px;font-size:0.78rem;">
+        <thead><tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Quantum computer breaks ECDSA</td>
+            <td><span class="pill pill-amber">Medium (5–10yr)</span></td>
+            <td><span class="pill pill-red">Critical</span></td>
+            <td>Tiered migration, AOTA</td>
+          </tr>
+          <tr>
+            <td>Harvest-now, decrypt-later attack</td>
+            <td><span class="pill pill-red">High (ongoing)</span></td>
+            <td><span class="pill pill-red">Critical</span></td>
+            <td>Immediate ephemeral key adoption</td>
+          </tr>
+          <tr>
+            <td>SLH-DSA hardware infeasibility</td>
+            <td><span class="pill pill-red">High (current)</span></td>
+            <td><span class="pill pill-amber">Medium</span></td>
+            <td>Keccak instantiation / Falcon as fallback</td>
+          </tr>
+          <tr>
+            <td>Ephemeral key mempool exposure</td>
+            <td><span class="pill pill-amber">Medium</span></td>
+            <td><span class="pill pill-amber">High</span></td>
+            <td>Network congestion monitoring</td>
+          </tr>
+          <tr>
+            <td>Unverified PQ smart contracts</td>
+            <td><span class="pill pill-amber">Medium</span></td>
+            <td><span class="pill pill-red">Critical</span></td>
+            <td>Formal verification mandatory</td>
+          </tr>
+          <tr>
+            <td>BIP-32 incompatibility</td>
+            <td><span class="pill pill-red">High (SLH-DSA)</span></td>
+            <td><span class="pill pill-amber">Medium</span></td>
+            <td>New derivation standards / QR addresses</td>
+          </tr>
+          <tr>
+            <td>Gas cost economic exclusion</td>
+            <td><span class="pill pill-amber">Medium</span></td>
+            <td><span class="pill pill-amber">High</span></td>
+            <td>Direct pre-compile + tiered model</td>
+          </tr>
+          <tr>
+            <td>Lattice hardness broken (future)</td>
+            <td><span class="pill pill-green">Low</span></td>
+            <td><span class="pill pill-red">Critical</span></td>
+            <td>Crypto-agile design, hybrid schemes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card red">
+      <h3>⏰ Ephemeral Key: The 12-Second Race</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:10px;">The ephemeral ECDSA approach relies on an assumption: quantum computers cannot extract a private key from a public key within a single Ethereum block (~12 seconds).</p>
+        <div class="risk-grid">
+          <div class="risk-cell risk-low">
+            <h4>✅ Normal Conditions</h4>
+            <p>Transaction included within 1–2 blocks. Key rotated. Safe.</p>
+          </div>
+          <div class="risk-cell risk-high">
+            <h4>🔴 Network Congestion</h4>
+            <p>Transaction hangs in mempool for hours/days. Key exposed. Vulnerable.</p>
+          </div>
+          <div class="risk-cell risk-high">
+            <h4>🔴 Fast Quantum HW</h4>
+            <p>If quantum computers accelerate beyond expectations, the 12-second window is insufficient.</p>
+          </div>
+          <div class="risk-cell risk-medium">
+            <h4>🟡 MEV Censorship</h4>
+            <p>MEV bots can deliberately suppress transactions, extending exposure window.</p>
+          </div>
+        </div>
+        <div class="callout callout-red" style="margin-top:12px;">
+          <strong>Verdict:</strong> Ephemeral ECDSA is "quantum-safe only if computers aren't fast enough" — a temporary bridge, not a long-term solution.
+        </div>
+      </div>
+    </div>
+
+    <div class="card amber">
+      <h3>🧩 The "Impossible Triangle" Trade-offs</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <p style="margin-bottom:12px;">Post-quantum architects must trade off between three fundamentally competing properties:</p>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="background:rgba(252,129,129,0.08);border:1px solid rgba(252,129,129,0.25);border-radius:8px;padding:12px;">
+            <div style="color:var(--accent4);font-weight:700;margin-bottom:4px;">📦 Signature Size</div>
+            <div style="color:var(--muted);">Smaller = cheaper calldata. But smaller tree (SLH-DSA 2²⁴) = more hashes = slower signing. Lattice (Falcon) wins here.</div>
+          </div>
+          <div style="background:rgba(246,173,85,0.08);border:1px solid rgba(246,173,85,0.25);border-radius:8px;padding:12px;">
+            <div style="color:var(--accent2);font-weight:700;margin-bottom:4px;">⛽ Gas Cost</div>
+            <div style="color:var(--muted);">Lower size = less calldata gas. But large memory (Dilithium 30KB) = quadratic memory expansion. Pre-compiles are the only viable escape.</div>
+          </div>
+          <div style="background:rgba(183,148,244,0.08);border:1px solid rgba(183,148,244,0.25);border-radius:8px;padding:12px;">
+            <div style="color:var(--accent5);font-weight:700;margin-bottom:4px;">⏱️ Computation Time</div>
+            <div style="color:var(--muted);">Hash-based schemes are memory-efficient but compute-heavy. Lattice schemes are compute-faster but memory-heavy. No scheme is optimal on all axes.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card green">
+      <h3>✅ Security Best Practices Checklist</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <ul style="list-style:none;padding:0;">
+          <li style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent3);flex-shrink:0;">✅</span>
+            <span>Implement <strong style="color:var(--text)">Direct Pre-compiles</strong> only — no entity/LEGO abstraction for PQ schemes</span>
+          </li>
+          <li style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent3);flex-shrink:0;">✅</span>
+            <span>Use <strong style="color:var(--text)">Formal Verification</strong> (Lean 4, VCV-io, EasyCrypt) for all PQ verification contracts</span>
+          </li>
+          <li style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent3);flex-shrink:0;">✅</span>
+            <span>Deploy <strong style="color:var(--text)">Tiered Security</strong>: ephemeral for low-value, Dilithium for high-value</span>
+          </li>
+          <li style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent3);flex-shrink:0;">✅</span>
+            <span>Implement <strong style="color:var(--text)">QR Code-based Address Sharing</strong> for PQ public key UX</span>
+          </li>
+          <li style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent3);flex-shrink:0;">✅</span>
+            <span>Monitor <strong style="color:var(--text)">mempool congestion</strong> for ephemeral ECDSA safety windows</span>
+          </li>
+          <li style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent3);flex-shrink:0;">✅</span>
+            <span>Advocate for <strong style="color:var(--text)">Keccak-based SLH-DSA</strong> at NIST workshops</span>
+          </li>
+          <li style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent4);flex-shrink:0;">❌</span>
+            <span>NEVER use unverified Solidity contracts for PQ signature verification</span>
+          </li>
+          <li style="padding:7px 0;display:flex;gap:10px;align-items:start;">
+            <span style="color:var(--accent4);flex-shrink:0;">❌</span>
+            <span>NEVER deploy SLH-DSA (2²⁴) on hardware wallets without Keccak acceleration</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════
+     TAB 8: ROADMAP
+════════════════════════════════════════════════════════ -->
+<section class="tab-panel" id="tab-roadmap">
+  <div class="section-header">
+    <h2><span class="icon">🗺️</span> 90-Day Technical Roadmap & Strategic Timeline</h2>
+    <p>Phased implementation plan for post-quantum readiness, from EVM-friendly parameter research through formal verification audits and production deployment.</p>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card">
+      <h3>📅 90-Day Implementation Roadmap</h3>
+      <div style="margin-top:12px;">
+        <!-- Phase 1 -->
+        <div style="background:rgba(99,179,237,0.07);border:1px solid rgba(99,179,237,0.3);border-radius:10px;padding:16px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div style="font-weight:700;color:var(--accent1);font-size:0.9rem;">📋 Phase 1: Research & Parameters (Days 1–30)</div>
+            <span class="badge badge-blue">Research</span>
+          </div>
+          <ul style="list-style:none;padding:0;font-size:0.81rem;color:var(--muted);line-height:1.8;">
+            <li>▸ Survey EVM-friendly PQ parameter sets (Keccak instantiations)</li>
+            <li>▸ Benchmark SLH-DSA 2²⁴ on hardware wallets (Ledger, Trezor)</li>
+            <li>▸ Analyze ML-DSA memory profile and gas cost models</li>
+            <li>▸ Engage NIST workshops on crypto-agility requirements</li>
+            <li>▸ Document Daisugi testnet findings for Ethereum core devs</li>
+          </ul>
+        </div>
+        <!-- Phase 2 -->
+        <div style="background:rgba(246,173,85,0.07);border:1px solid rgba(246,173,85,0.3);border-radius:10px;padding:16px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div style="font-weight:700;color:var(--accent2);font-size:0.9rem;">🔨 Phase 2: Pre-compile Release & Demo (Days 31–60)</div>
+            <span class="badge badge-green">Development</span>
+          </div>
+          <ul style="list-style:none;padding:0;font-size:0.81rem;color:var(--muted);line-height:1.8;">
+            <li>▸ Release ML-DSA (Dilithium) direct pre-compile EIP draft</li>
+            <li>▸ Publish Dilithium clear-signing demo on Ledger for community review</li>
+            <li>▸ Deploy Tier 1 ephemeral ECDSA smart contract (AOTA)</li>
+            <li>▸ Integrate Account Abstraction wrapper for PQ signatures</li>
+            <li>▸ Release gas benchmark report: entity vs pre-compile</li>
+          </ul>
+        </div>
+        <!-- Phase 3 -->
+        <div style="background:rgba(104,211,145,0.07);border:1px solid rgba(104,211,145,0.3);border-radius:10px;padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div style="font-weight:700;color:var(--accent3);font-size:0.9rem;">🔐 Phase 3: Formal Verification (Days 61–90)</div>
+            <span class="badge badge-red">Security</span>
+          </div>
+          <ul style="list-style:none;padding:0;font-size:0.81rem;color:var(--muted);line-height:1.8;">
+            <li>▸ Initiate Lean 4 proofs for ML-DSA verification logic</li>
+            <li>▸ Engage OpenZeppelin or Certora for smart contract audits</li>
+            <li>▸ Run VCV-io EVM bytecode verification on pre-compile code</li>
+            <li>▸ Deploy EasyCrypt cryptographic hardness proofs</li>
+            <li>▸ Publish full security audit report and developer guide</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card violet">
+      <h3>🌐 Long-Term Ethereum PQ Migration Path</h3>
+      <div class="timeline" style="margin-top:14px;">
+        <div class="tl-item">
+          <h4>Now — AOTA Smart Contract Layer</h4>
+          <p>Deploy ephemeral ECDSA + Dilithium smart-contract verification. No protocol changes. Immediate PQ safety for high-value assets.</p>
+        </div>
+        <div class="tl-item amber">
+          <h4>2025–2026 — EIP Pre-compiles</h4>
+          <p>ML-DSA and Falcon native EVM pre-compiles merged into Ethereum. Daisugi testnet benchmarks inform gas pricing. NIST 2²⁴ standard finalized.</p>
+        </div>
+        <div class="tl-item violet">
+          <h4>2026–2027 — Protocol-Level Account Abstraction</h4>
+          <p>Native EIP-4337 or successor account abstraction enables smooth signature migration. Users migrate from ECDSA to PQ signatures without hard fork disruption.</p>
+        </div>
+        <div class="tl-item">
+          <h4>2027–2028 — Crypto-Agile Standards</h4>
+          <p>NIST approves Keccak-based SLH-DSA instantiation. Hardware wallet signing drops from 60s to &lt;1s. Full economic viability achieved.</p>
+        </div>
+        <div class="tl-item green">
+          <h4>2028+ — Full Quantum-Safe Ethereum</h4>
+          <p>ECDSA deprecated at protocol level. All accounts use PQ signatures. Ethereum is fully quantum-resistant for consensus and transaction layers.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card amber">
+      <h3>🎯 Developer Priorities: Action Items</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.8;margin-top:8px;">
+        <div style="margin-bottom:10px;"><span class="pill pill-red">P0</span> <strong style="color:var(--text)">Never deploy unverified PQ contracts</strong> — formal verification mandatory</div>
+        <div style="margin-bottom:10px;"><span class="pill pill-red">P0</span> <strong style="color:var(--text)">Use direct pre-compiles only</strong> — no LEGO/entity abstraction</div>
+        <div style="margin-bottom:10px;"><span class="pill pill-amber">P1</span> <strong style="color:var(--text)">Implement tiered security</strong> — ephemeral for low-value, Dilithium for high-value</div>
+        <div style="margin-bottom:10px;"><span class="pill pill-amber">P1</span> <strong style="color:var(--text)">Adopt QR code address UX</strong> — PQ keys are too long to type</div>
+        <div style="margin-bottom:10px;"><span class="pill pill-blue">P2</span> <strong style="color:var(--text)">Engage NIST crypto-agility</strong> — advocate for Keccak in SLH-DSA</div>
+        <div style="margin-bottom:10px;"><span class="pill pill-blue">P2</span> <strong style="color:var(--text)">Monitor Daisugi testnet</strong> — data drives EIP parameter decisions</div>
+        <div><span class="pill pill-green">P3</span> <strong style="color:var(--text)">Plan BIP-32 successor</strong> — HD derivation for hash-based schemes</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📈 Readiness Progress Tracker</h3>
+      <div style="margin-top:14px;">
+        <div class="prog-row"><div class="prog-label"><span class="name">ML-DSA Testnet Readiness</span><span class="val">70%</span></div><div class="prog-bar"><div class="prog-fill" style="width:70%;background:linear-gradient(90deg,var(--accent3),var(--accent6));"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Falcon Testnet Readiness</span><span class="val">45%</span></div><div class="prog-bar"><div class="prog-fill" style="width:45%;background:linear-gradient(90deg,var(--accent1),var(--accent5));"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">SLH-DSA EVM Readiness</span><span class="val">20%</span></div><div class="prog-bar"><div class="prog-fill" style="width:20%;background:linear-gradient(90deg,var(--accent4),var(--accent2));"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Hardware Wallet Support</span><span class="val">35%</span></div><div class="prog-bar"><div class="prog-fill" style="width:35%;background:linear-gradient(90deg,var(--accent2),var(--accent3));"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Formal Verification Coverage</span><span class="val">25%</span></div><div class="prog-bar"><div class="prog-fill" style="width:25%;background:linear-gradient(90deg,var(--accent5),var(--accent1));"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">Protocol-Level Integration</span><span class="val">10%</span></div><div class="prog-bar"><div class="prog-fill" style="width:10%;background:linear-gradient(90deg,var(--accent4),var(--accent5));"></div></div></div>
+        <div class="prog-row"><div class="prog-label"><span class="name">NIST Standard Finalization</span><span class="val">80%</span></div><div class="prog-bar"><div class="prog-fill" style="width:80%;background:linear-gradient(90deg,var(--accent3),var(--accent2));"></div></div></div>
+      </div>
+    </div>
+
+    <div class="card green">
+      <h3>🔬 Research Gaps & Open Questions</h3>
+      <div style="font-size:0.82rem;color:var(--muted);line-height:1.65;margin-top:8px;">
+        <div class="callout callout-amber">
+          <strong>Open:</strong> Can NIST approve a Keccak-based SLH-DSA instantiation without compromising FIPS compliance?
+        </div>
+        <div class="callout callout-red" style="margin-top:8px;">
+          <strong>Critical Gap:</strong> No BIP-32-compatible HD derivation standard exists for hash-based PQ schemes. Requires new hardness assumptions.
+        </div>
+        <div class="callout callout-blue" style="margin-top:8px;">
+          <strong>Research:</strong> What is the exact quantum circuit cost to attack ECDSA in 2025 hardware projections? (Justin Drake / DeepMind paper analysis ongoing.)
+        </div>
+        <div class="callout callout-green" style="margin-top:8px;">
+          <strong>Opportunity:</strong> Falcon's 666-byte signature size may enable a "minimal footprint" PQ scheme — competitive with ECDSA calldata costs. Further EVM integration research needed.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ═══════════════════ SCRIPTS ═══════════════════ -->
+<script>
+Chart.register(ChartDataLabels);
+
+// ─── Tab switching ───────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    // Animate progress bars on architecture tab
+    if (btn.dataset.tab === 'roadmap') {
+      document.querySelectorAll('.prog-fill').forEach(f => {
+        const w = f.style.width;
+        f.style.width = '0%';
+        setTimeout(() => { f.style.width = w; }, 50);
+      });
+    }
+  });
+});
+
+// ─── Chart defaults ──────────────────────────────
+Chart.defaults.color = '#718096';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+Chart.defaults.font.size = 12;
+
+const COLORS = {
+  blue:   'rgba(99,179,237,0.85)',
+  amber:  'rgba(246,173,85,0.85)',
+  green:  'rgba(104,211,145,0.85)',
+  red:    'rgba(252,129,129,0.85)',
+  violet: 'rgba(183,148,244,0.85)',
+  teal:   'rgba(79,209,197,0.85)',
+};
+const BORDERS = {
+  blue:   'rgba(99,179,237,1)',
+  amber:  'rgba(246,173,85,1)',
+  green:  'rgba(104,211,145,1)',
+  red:    'rgba(252,129,129,1)',
+  violet: 'rgba(183,148,244,1)',
+  teal:   'rgba(79,209,197,1)',
+};
+
+// ─── 1. Signature Size Chart ─────────────────────
+new Chart(document.getElementById('chartSigSize'), {
+  type: 'bar',
+  data: {
+    labels: ['ECDSA', 'Falcon', 'Dilithium-2', 'Dilithium-3', 'SLH-DSA 2²⁴', 'SLH-DSA 2⁶⁴'],
+    datasets: [{
+      label: 'Signature Size (bytes)',
+      data: [65, 666, 2420, 3300, 3500, 7500],
+      backgroundColor: [COLORS.green, COLORS.blue, COLORS.amber, COLORS.amber, COLORS.violet, COLORS.red],
+      borderColor: [BORDERS.green, BORDERS.blue, BORDERS.amber, BORDERS.amber, BORDERS.violet, BORDERS.red],
+      borderWidth: 1.5, borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: {
+        anchor: 'end', align: 'top', color: '#a0aec0', font: { size: 10 },
+        formatter: v => v >= 1000 ? (v/1000).toFixed(1)+'K' : v
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096' } },
+      y: {
+        grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' },
+        title: { display: true, text: 'Bytes', color: '#718096', font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// ─── 2. Memory Overhead Chart ────────────────────
+new Chart(document.getElementById('chartMemory'), {
+  type: 'bar',
+  data: {
+    labels: ['ECDSA', 'Falcon', 'SLH-DSA', 'Dilithium'],
+    datasets: [{
+      label: 'Memory (bytes)',
+      data: [256, 1500, 4000, 30720],
+      backgroundColor: [COLORS.green, COLORS.blue, COLORS.violet, COLORS.red],
+      borderColor: [BORDERS.green, BORDERS.blue, BORDERS.violet, BORDERS.red],
+      borderWidth: 1.5, borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: {
+        anchor: 'end', align: 'top', color: '#a0aec0', font: { size: 10 },
+        formatter: v => v >= 1000 ? (v/1000).toFixed(1)+'KB' : v+'B'
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096' } },
+      y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' } }
+    }
+  }
+});
+
+// ─── 3. Radar Chart (Impossible Triangle) ────────
+new Chart(document.getElementById('chartRadar'), {
+  type: 'radar',
+  data: {
+    labels: ['Signature Size\n(smaller=better)', 'Gas Efficiency', 'HW Signing Speed', 'Memory Efficiency', 'Quantum Security', 'EVM Integration'],
+    datasets: [
+      {
+        label: 'ECDSA (baseline)',
+        data: [100, 100, 100, 100, 5, 100],
+        backgroundColor: 'rgba(104,211,145,0.1)', borderColor: BORDERS.green,
+        pointBackgroundColor: BORDERS.green, borderWidth: 2, pointRadius: 4
+      },
+      {
+        label: 'ML-DSA (Dilithium)',
+        data: [55, 45, 75, 30, 95, 70],
+        backgroundColor: 'rgba(99,179,237,0.1)', borderColor: BORDERS.blue,
+        pointBackgroundColor: BORDERS.blue, borderWidth: 2, pointRadius: 4
+      },
+      {
+        label: 'Falcon',
+        data: [90, 75, 85, 85, 92, 65],
+        backgroundColor: 'rgba(183,148,244,0.1)', borderColor: BORDERS.violet,
+        pointBackgroundColor: BORDERS.violet, borderWidth: 2, pointRadius: 4
+      },
+      {
+        label: 'SLH-DSA (2²⁴)',
+        data: [48, 35, 10, 90, 98, 40],
+        backgroundColor: 'rgba(246,173,85,0.1)', borderColor: BORDERS.amber,
+        pointBackgroundColor: BORDERS.amber, borderWidth: 2, pointRadius: 4
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#a0aec0', padding: 12, font: { size: 11 } } },
+      datalabels: { display: false }
+    },
+    scales: {
+      r: {
+        min: 0, max: 100,
+        grid: { color: 'rgba(255,255,255,0.08)' },
+        ticks: { display: false },
+        pointLabels: { color: '#a0aec0', font: { size: 10 } },
+        angleLines: { color: 'rgba(255,255,255,0.08)' }
+      }
+    }
+  }
+});
+
+// ─── 4. Gas Cost Chart ───────────────────────────
+new Chart(document.getElementById('chartGasCost'), {
+  type: 'bar',
+  data: {
+    labels: ['ECDSA\n(ecrecover)', 'Falcon\n(pre-compile)', 'ML-DSA\n(pre-compile)', 'ML-DSA\n(entity)', 'SLH-DSA 2²⁴\n(calldata only)', 'SLH-DSA 2⁶⁴\n(calldata only)'],
+    datasets: [{
+      label: 'Estimated Gas Cost',
+      data: [3000, 30000, 65000, 165000, 48000, 120000],
+      backgroundColor: [COLORS.green, COLORS.blue, COLORS.amber, COLORS.red, COLORS.violet, COLORS.red],
+      borderColor: [BORDERS.green, BORDERS.blue, BORDERS.amber, BORDERS.red, BORDERS.violet, BORDERS.red],
+      borderWidth: 1.5, borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: {
+        anchor: 'end', align: 'top', color: '#a0aec0', font: { size: 9 },
+        formatter: v => v >= 1000 ? (v/1000).toFixed(0)+'K' : v
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096', font: { size: 10 } } },
+      y: {
+        grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' },
+        title: { display: true, text: 'Gas Units', color: '#718096', font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// ─── 5. Pre-compile vs Entity ─────────────────────
+new Chart(document.getElementById('chartPrecompile'), {
+  type: 'bar',
+  data: {
+    labels: ['Calldata\nGas', 'Memory Copy\nGas', 'Memory Expansion\nGas', 'Total Gas'],
+    datasets: [
+      {
+        label: 'Direct Pre-compile',
+        data: [48000, 0, 0, 48000],
+        backgroundColor: COLORS.green, borderColor: BORDERS.green, borderWidth: 1.5, borderRadius: 6,
+      },
+      {
+        label: 'Entity/LEGO Approach',
+        data: [48000, 25000, 27000, 165000],
+        backgroundColor: COLORS.red, borderColor: BORDERS.red, borderWidth: 1.5, borderRadius: 6,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#a0aec0', padding: 12 } },
+      datalabels: {
+        anchor: 'end', align: 'top', color: '#a0aec0', font: { size: 9 },
+        formatter: v => v > 0 ? (v/1000).toFixed(0)+'K' : ''
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096' } },
+      y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' } }
+    }
+  }
+});
+
+// ─── 6. Gas Scaling Chart ────────────────────────
+new Chart(document.getElementById('chartGasScaling'), {
+  type: 'line',
+  data: {
+    labels: ['1 tx', '10 txs', '100 txs', '1,000 txs', '10,000 txs'],
+    datasets: [
+      {
+        label: 'ECDSA',
+        data: [3000, 30000, 300000, 3000000, 30000000],
+        borderColor: BORDERS.green, backgroundColor: 'rgba(104,211,145,0.1)',
+        borderWidth: 2, pointRadius: 4, fill: true, tension: 0.3
+      },
+      {
+        label: 'ML-DSA (Pre-compile)',
+        data: [65000, 650000, 6500000, 65000000, 650000000],
+        borderColor: BORDERS.blue, backgroundColor: 'rgba(99,179,237,0.08)',
+        borderWidth: 2, pointRadius: 4, fill: true, tension: 0.3
+      },
+      {
+        label: 'ML-DSA (Entity)',
+        data: [165000, 1650000, 16500000, 165000000, 1650000000],
+        borderColor: BORDERS.red, backgroundColor: 'rgba(252,129,129,0.08)',
+        borderWidth: 2, pointRadius: 4, fill: true, tension: 0.3
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#a0aec0', padding: 12, font: { size: 11 } } },
+      datalabels: { display: false }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096' } },
+      y: {
+        type: 'logarithmic',
+        grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' },
+        title: { display: true, text: 'Total Gas (log scale)', color: '#718096', font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// ─── 7. Latency Chart ────────────────────────────
+new Chart(document.getElementById('chartLatency'), {
+  type: 'bar',
+  data: {
+    labels: ['ECDSA', 'Falcon', 'ML-DSA\n(Dilithium)', 'SLH-DSA 2⁶⁴\n(KeyGen)', 'SLH-DSA 2²⁴\n(Signing)'],
+    datasets: [{
+      label: 'Signing Latency (seconds)',
+      data: [0.1, 3, 8, 50, 62],
+      backgroundColor: [COLORS.green, COLORS.blue, COLORS.amber, COLORS.red, COLORS.red],
+      borderColor: [BORDERS.green, BORDERS.blue, BORDERS.amber, BORDERS.red, BORDERS.red],
+      borderWidth: 1.5, borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: {
+        anchor: 'end', align: 'top', color: '#a0aec0', font: { size: 10 },
+        formatter: v => v + 's'
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096' } },
+      y: {
+        grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' },
+        title: { display: true, text: 'Seconds', color: '#718096', font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// ─── 8. Hardware Ops Gap ─────────────────────────
+new Chart(document.getElementById('chartOpsGap'), {
+  type: 'bar',
+  data: {
+    labels: ['Available\n(Ledger cap/s)', 'Required\n(SLH-DSA sign)'],
+    datasets: [{
+      label: 'Keccak Operations',
+      data: [1500, 2000000],
+      backgroundColor: [COLORS.green, COLORS.red],
+      borderColor: [BORDERS.green, BORDERS.red],
+      borderWidth: 1.5, borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: {
+        anchor: 'end', align: 'top', color: '#a0aec0', font: { size: 10 },
+        formatter: v => v >= 1000 ? (v/1000).toFixed(0)+'K' : v
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096' } },
+      y: {
+        type: 'logarithmic',
+        grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' },
+        title: { display: true, text: 'Operations (log scale)', color: '#718096', font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// ─── 9. NIST Parameters Chart ────────────────────
+new Chart(document.getElementById('chartNISTParams'), {
+  type: 'bar',
+  data: {
+    labels: ['SLH-DSA 2⁶⁴\nSig Size', 'SLH-DSA 2²⁴\nSig Size', 'SLH-DSA 2⁶⁴\nCalldata Gas (K)', 'SLH-DSA 2²⁴\nCalldata Gas (K)'],
+    datasets: [{
+      label: 'Value',
+      data: [7500, 3500, 120, 56],
+      backgroundColor: [COLORS.red, COLORS.green, COLORS.red, COLORS.green],
+      borderColor: [BORDERS.red, BORDERS.green, BORDERS.red, BORDERS.green],
+      borderWidth: 1.5, borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: {
+        anchor: 'end', align: 'top', color: '#a0aec0', font: { size: 10 },
+        formatter: (v, ctx) => {
+          const labels = ctx.chart.data.labels;
+          return labels[ctx.dataIndex].includes('Gas') ? v+'K gas' : v+'B';
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096', font: { size: 10 } } },
+      y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#718096' } }
+    }
+  }
+});
+
+// ─── 10. Risk Chart ──────────────────────────────
+new Chart(document.getElementById('chartRisk'), {
+  type: 'radar',
+  data: {
+    labels: ['Quantum Timeline\nRisk', 'Gas Cost\nRisk', 'Hardware\nLatency', 'Mempool\nExposure', 'BIP-32\nCompat', 'Contract\nSecurity', 'Lattice Math\nBreak'],
+    datasets: [
+      {
+        label: 'Likelihood (1-10)',
+        data: [6, 7, 9, 5, 8, 6, 2],
+        backgroundColor: 'rgba(252,129,129,0.1)', borderColor: BORDERS.red,
+        pointBackgroundColor: BORDERS.red, borderWidth: 2, pointRadius: 4
+      },
+      {
+        label: 'Impact (1-10)',
+        data: [10, 7, 6, 8, 5, 10, 10],
+        backgroundColor: 'rgba(246,173,85,0.1)', borderColor: BORDERS.amber,
+        pointBackgroundColor: BORDERS.amber, borderWidth: 2, pointRadius: 4
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#a0aec0', padding: 10, font: { size: 11 } } },
+      datalabels: { display: false }
+    },
+    scales: {
+      r: {
+        min: 0, max: 10,
+        grid: { color: 'rgba(255,255,255,0.08)' },
+        ticks: { display: false },
+        pointLabels: { color: '#a0aec0', font: { size: 9.5 } },
+        angleLines: { color: 'rgba(255,255,255,0.08)' }
+      }
+    }
+  }
+});
+
+// ─── Animate progress bars on initial load ───────
+window.addEventListener('load', () => {
+  document.querySelectorAll('.prog-fill').forEach(f => {
+    const w = f.style.width;
+    f.style.width = '0%';
+    setTimeout(() => { f.style.width = w; }, 300);
+  });
+});
+</script>
+</body>
+</html>
